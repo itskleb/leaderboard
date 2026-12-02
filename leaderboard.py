@@ -203,8 +203,9 @@ with tab4:
                     df_ny.loc[row.Unique, col] = row['RegStatusxMonth']
 
             for _, row in df.iterrows():
-                curr = mon_dict[curr_mon]
-                past = mon_dict[curr_mon - 1] if curr_mon != 1 else curr
+                curr = month
+                _mi  = month_idx[month]
+                past = months[_mi - 1] if _mi > 0 else curr
                 df_net.loc[row.Unique, curr] = row[curr] - row[past]
 
             ts         = dt.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %H:%M:%S EST')
@@ -267,13 +268,19 @@ for unique, start_month in nu_map.items():
         df_ny_adj.loc[unique, zero_cols] = 0.0
 
 df_ny_display['Total New Youth']         = df_ny_adj.sum(axis=1)
-df_ny_display['Net Change from January'] = df_net_display[months].sum(axis=1)
 
 # Current Size: use the most recently uploaded month that has any non-zero data
 _month_totals = df[months].sum()
 _populated    = _month_totals[_month_totals > 0]
 _latest_month = _populated.index[-1] if not _populated.empty else month
-df_ny_display['Current Size'] = df.set_index('Unique')[_latest_month]
+_df_idx = df.set_index('Unique')
+df_ny_display['Current Size'] = _df_idx[_latest_month]
+
+# Net change = latest size minus January size (falls back to first populated month)
+_baseline_month = 'January' if _month_totals['January'] > 0 else _populated.index[0]
+df_ny_display['Net Change from January'] = (
+    _df_idx[_latest_month] - _df_idx[_baseline_month]
+)
 
 # ── Troop net growth adjustment ───────────────────────────────────────────
 is_troop     = df_ny_display['Order'] == '2 - Troops'
